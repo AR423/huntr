@@ -1,0 +1,49 @@
+# Huntr: cyber job map (checkpoint 1)
+
+Finds entry-level US cybersecurity postings, removes the ones you can't take, and shows the rest on a 3D map grouped into zones (SOC, AppSec, Cloud, Identity, GRC and so on). Every job links straight to the employer's own application page.
+
+## Run it on Windows
+
+1. Install Python 3.9 or newer from python.org (tick "Add python.exe to PATH"). Nothing else is needed: the aggregator uses only the standard library and the 3D library is bundled in `portal/vendor`.
+2. Double-click `run.bat`. It collects fresh postings (about a minute) and opens `portal/index.html` in your browser.
+3. To only look at the last results without refreshing, open `portal/index.html` directly.
+
+To refresh automatically, add `run.bat` to Windows Task Scheduler (for example daily at 8 AM). Postings get most applications in their first few days, so daily or twice daily is worth it.
+
+## Where the jobs come from
+
+| Source | How | Why |
+|---|---|---|
+| SimplifyJobs New-Grad list (GitHub) | Structured JSON, refreshed daily | Curated new-grad roles with citizenship and sponsorship flags |
+| Greenhouse, Lever, Ashby employer boards | Public, unauthenticated job feeds | Freshest data and the employer's real apply link |
+
+Employer boards are found automatically from links in the SimplifyJobs, vanshb03, speedyapply and jobright GitHub lists (about 1,900 boards), plus the security companies listed in `config/companies.json`. Add any company there by its board slug.
+
+## What gets filtered out (config/profile.json)
+
+* Not a cyber role, or a physical-security / chip "SoC" role
+* Senior, Staff, Lead, Principal, Manager, Architect, III/IV titles
+* More than `max_years_required` (2) years in the required qualifications
+* US citizenship, security clearance, Public Trust, polygraph
+* ITAR / export control / "U.S. person"
+* "Will not sponsor now or in the future" (turn off with `exclude_no_sponsorship: false`)
+* Located outside the US
+* Older than `max_age_days` (60)
+
+Every excluded posting and the sentence that excluded it are written to `data/excluded.json`, so you can check the filters aren't too strict.
+
+Softer issues are kept but flagged in the portal: DoD 8570/8140, defense contractors, "must be authorized to work" with no sponsorship clause, staffing/C2C wording, "II" titles.
+
+## Using the portal
+
+* **My skills**: type your skills and certs. Jobs that ask for them rank higher and get bigger dots; matching skills are highlighted in each posting.
+* **Zones**: click a zone's big dot to show only that zone. Yellow lines join postings with similar descriptions.
+* **Save / Applied / Dismiss**: kept in your browser, so applied and dismissed jobs drop out of view next time.
+* **List**: the same results as a ranked list.
+
+## Next checkpoints
+
+* Workday tenants (banks, healthcare, big enterprises run most SOC hiring there)
+* Employer sponsorship history from DOL LCA data, to rank by real H-1B record
+* Resume upload for gap analysis per job
+* Android app on top of the same data

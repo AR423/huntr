@@ -1,0 +1,5 @@
+__pycache__/
+data/jobs.json
+data/excluded.json
+portal/data.js
+*.zip

@@ -1,0 +1,42 @@
+{
+  "_comment": "Your search profile. Edit and re-run aggregate.py. Regexes are case-insensitive Python regex.",
+  "max_years_required": 2,
+  "include_internships": false,
+  "exclude_no_sponsorship": true,
+  "us_only": true,
+  "max_age_days": 60,
+  "cyber_title": "\\bsecurity\\b|cyber|infosec|\\bsoc\\b|threat|vulnerabilit|incident respon|penetration|pen ?test|red team|blue team|purple team|\\bgrc\\b|identity (and|&) access|\\biam\\b|detection (and response |& response )?engineer|forensic|malware|appsec|devsecops|zero trust|privacy engineer|reverse engineer|\\bciso\\b|\\bsiem\\b|\\bdfir\\b",
+  "not_cyber_title": "securities|securiti[sz]|physical security|security (officer|guard)|loss prevention|social security|object detection|food safety|account executive|sales|recruit|marketing|attorney|counsel|paralegal|event security|concierge|alarm|security (systems |service )?(technician|installer)|security location|physical|safety (&|and) security|\\bsoc (design|emulation|verification|validation|level|physical|architect)|(wireless|mobile|gpu|cpu) soc|soc .*(verification|validation|emulation|design)|technical writer|localization|procurement|postdoc|security guard|security supervisor|security patrol|campus security|retail security",
+  "senior_title": "\\b(senior|sr\\.?|lead|principal|staff|manager|managing|mgr|director|head|architect|vp|vice president|chief|ciso|distinguished|fellow|expert|iii|iv)\\b|\\b(analyst|engineer|specialist|administrator|developer|consultant|scientist)\\s+(3|4|5|v)\\b",
+  "mid_title": "\\b(ii|2|mid[- ]level|intermediate)\\b",
+  "intern_title": "\\bintern(ship)?\\b|co-?op\\b|apprentice",
+  "entry_title": "\\b(associate|junior|jr\\.?|entry|new grad|graduate|early career|university|campus|apprentice|i|1|tier ?1|level ?1|l1|analyst)\\b|rotational|development program|class of 20",
+  "hard_exclude": {
+    "citizenship": "u\\.?s\\.? citizen(ship)? (is |status )?(required|only)|must be (a )?u\\.?s\\.? citizen|us citizens only|citizens? or (lawful )?permanent residents? only|green card (holder )?(required|only)|\\bgc only\\b|\\busc/gc\\b",
+    "clearance": "(active|current|existing|ability to obtain|able to obtain|must obtain|eligib\\w* (for|to obtain)|maintain|hold|possess)\\W.{0,40}(security )?clearance|\\b(ts/sci|top secret|secret clearance|q clearance|l clearance|polygraph|ci poly|fs poly)\\b|public trust|suitability (determination|investigation)|\\bdhs eod\\b|\\birs mbi\\b",
+    "export_control": "\\bitar\\b|export[- ]control|\\bu\\.?s\\.? persons?\\b|deemed export",
+    "no_sponsorship": "(not|unable to|will not|won't|cannot|can't|does not|do not|is not able to)\\s+(currently\\s+)?(be able to\\s+)?(provide|offer|support|consider)?\\s*(employment\\s+|work\\s+)?(visa\\s+)?sponsor|without (the need for |requiring )?(current or future |now or in the future |any )?(visa |employment )?sponsorship|(now or in the future|currently or in the future).{0,40}sponsorship|sponsorship (is )?not (available|offered|provided)"
+  },
+  "soft_flags": {
+    "dod_8570_8140": "\\b(8570|8140)\\b|\\biat (level )?(i|ii|iii)\\b",
+    "defense_contractor": "booz allen|leidos|\\bsaic\\b|\\bgdit\\b|\\bcaci\\b|mantech|peraton|northrop|lockheed|raytheon|\\brtx\\b|general dynamics|l3harris|bae systems|anduril|palantir",
+    "work_auth_only": "authori[sz]ed to work in the (u\\.?s|united states)",
+    "staffing_c2c": "\\bc2c\\b|corp[- ]to[- ]corp|\\bw2 only\\b|staffing|contract[- ]to[- ]hire",
+    "onsite_government": "government (facility|site)|on-site at (a )?(federal|government)"
+  },
+  "positive_signals": {
+    "opt_cpt_friendly": "\\b(opt|cpt|stem opt|f-1)\\b|open to international students",
+    "will_sponsor": "(visa|h-?1b) sponsorship (is )?(available|provided|offered)|will sponsor|sponsorship available"
+  },
+  "zones": {
+    "SOC & Incident Response": "\\bsoc\\b|security operations|incident respon|\\bdfir\\b|forensic|triage|alert|siem|splunk|sentinel|\\bedr\\b|xdr|on-?call|tier ?1|monitoring",
+    "Detection & Threat Intel": "detection engineer|threat (intel|hunt|research|detection)|malware|reverse engineer|yara|sigma|mitre att&ck|\\bttps?\\b|adversar|threat actor",
+    "Offensive Security": "penetration|pen ?test|red team|offensive|exploit|bug bounty|ethical hack|\\boscp\\b|adversary emulation|purple team",
+    "Application & Product Security": "appsec|application security|product security|secure (code|coding|sdlc)|code review|\\bsast\\b|\\bdast\\b|threat model|owasp|software (dev(elopment)? )?engineer|developer|\\bsde\\b|devsecops|supply chain security|security platform",
+    "Cloud & Infrastructure Security": "cloud security|aws|azure|gcp|kubernetes|container|infrastructure security|network security|firewall|zero trust|terraform|platform security|endpoint",
+    "Identity & Access": "identity|\\biam\\b|access management|okta|active directory|entra id|\\bsso\\b|saml|privileged access|\\bpam\\b|provisioning|corporate security|enterprise security",
+    "GRC, Risk & Privacy": "\\bgrc\\b|governance|compliance|security risk|risk (assessment|management|analyst)|audit|soc ?2|iso ?27001|nist (800|csf)|fedramp|\\bpci\\b|hipaa|privacy (engineer|program|analyst)|security polic|third[- ]party risk|vendor risk|sox",
+    "Vulnerability Management": "vulnerabilit|patch|qualys|tenable|nessus|rapid7|\\bcve\\b|remediation|attack surface",
+    "AI & Data Security": "ai security|\\bllm\\b|machine learning|model security|prompt injection|data security|\\bdlp\\b|data protection|ai safety|trust and safety|fraud"
+  }
+}

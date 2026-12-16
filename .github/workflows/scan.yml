@@ -1,0 +1,46 @@
+name: Scan for new jobs
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"   # every 3 hours (UTC); GitHub may start it a few minutes late
+  workflow_dispatch:          # "Run workflow" button for an on-demand scan
+  push:
+    branches: [main]
+    paths: ["aggregate.py", "config/**", "portal/**", ".github/workflows/**"]
+
+permissions:
+  contents: write   # commit data/state.json (remembers when each job was first seen)
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect and filter postings
+        run: python aggregate.py
+      - name: Save first-seen state
+        run: |
+          git config user.name "huntr-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/state.json
+          git diff --cached --quiet || git commit -m "Scan $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git pull --rebase --autostash && git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: portal
+      - id: deployment
+        uses: actions/deploy-pages@v4
