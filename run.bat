@@ -1,6 +1,10 @@
 @echo off
-REM Refresh job data, then open the portal in your default browser.
+REM Get the latest code and first-seen history from GitHub, scan, then open the portal.
 cd /d "%~dp0"
+where git >nul 2>nul && (
+  git restore data/state.json >nul 2>nul
+  git pull --ff-only --quiet || echo Could not update from GitHub, scanning with the local copy.
+)
 where py >nul 2>nul && (py -3 aggregate.py) || (python aggregate.py)
 if errorlevel 1 (
   echo.
