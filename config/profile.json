@@ -38,5 +38,31 @@
     "GRC, Risk & Privacy": "\\bgrc\\b|governance|compliance|security risk|risk (assessment|management|analyst)|audit|soc ?2|iso ?27001|nist (800|csf)|fedramp|\\bpci\\b|hipaa|privacy (engineer|program|analyst)|security polic|third[- ]party risk|vendor risk|sox",
     "Vulnerability Management": "vulnerabilit|patch|qualys|tenable|nessus|rapid7|\\bcve\\b|remediation|attack surface",
     "AI & Data Security": "ai security|\\bllm\\b|machine learning|model security|prompt injection|data security|\\bdlp\\b|data protection|ai safety|trust and safety|fraud"
+  },
+  "linkedin": {
+    "_comment": "Logged-out LinkedIn public job search. Runs only on your PC (skipped on GitHub). Keep it small: every search and job page is one request. If LinkedIn blocks a run, it is paused for 1, 2, 4 then 7 days automatically.",
+    "enabled": true,
+    "searches": [
+      "SOC analyst",
+      "security analyst",
+      "cybersecurity analyst",
+      "security engineer",
+      "information security",
+      "incident response",
+      "GRC analyst",
+      "IAM analyst",
+      "vulnerability management",
+      "application security",
+      "cloud security",
+      "threat intelligence"
+    ],
+    "experience_levels": "2,3",
+    "posted_within_hours": 24,
+    "max_pages": 2,
+    "max_detail_fetches": 60,
+    "delay_seconds": [
+      3,
+      7
+    ]
   }
 }

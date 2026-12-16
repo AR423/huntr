@@ -3,3 +3,6 @@ data/jobs.json
 data/excluded.json
 portal/data.js
 *.zip
+data/linkedin_leads.json
+data/linkedin_cache.json
+data/linkedin_status.json

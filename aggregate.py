@@ -13,6 +13,7 @@ import concurrent.futures as cf
 import html
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -21,6 +22,8 @@ import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+
+import linkedin
 
 ROOT = Path(__file__).resolve().parent
 CFG = json.loads((ROOT / "config" / "profile.json").read_text(encoding="utf-8"))
@@ -364,6 +367,8 @@ def evaluate(job):
         excl = [e for e in excl if e != "no_sponsorship"]
     job["excluded_for"] = sorted(set(excl))
     job["flags"] = [k for k, r in SOFT.items() if r.search(text) or (k == "defense_contractor" and r.search(job["company"]))]
+    if job.get("linkedin_only"):
+        job["flags"].append("linkedin_only")
     job["positives"] = [k for k, r in POS.items() if r.search(job.get("description") or "")]
     req, pref = years_required(job.get("description") or "")
     job["years_required"], job["years_preferred"] = req, pref
@@ -405,6 +410,10 @@ def score(job):
     s += 8 * len(job["positives"]) - 6 * len(job["flags"])
     if job["ats"] in ("greenhouse", "lever", "ashby"):
         s += 5  # direct employer ATS link
+    if job.get("linkedin_url"):
+        s += 3  # also advertised on LinkedIn: actively recruiting
+    if job.get("linkedin_only") and not job.get("description"):
+        s -= 8  # couldn't check eligibility text
     if job["us"] == "unknown":
         s -= 5
     return round(max(0, min(100, s)), 1)
@@ -498,6 +507,18 @@ def main():
     stats["postings_scanned"] = len(raw_jobs)
     log(f"   {len(raw_jobs)} postings scanned from {stats['boards_live']} live boards")
 
+    log("[2b] LinkedIn ...")
+    leads = load_linkedin_leads()
+    if leads:
+        ats = [j for j in raw_jobs if j["ats"] in ("greenhouse", "lever", "ashby")]
+        li_matched, li_only = linkedin.merge_leads(leads, ats, stats)
+        for j in ats:
+            if j["url"] in li_matched:
+                j["linkedin_url"] = li_matched[j["url"]]
+        raw_jobs += li_only
+        stats["src:linkedin"] = len(leads)
+        log(f"   LinkedIn: {len(leads)} leads, {len(li_matched)} found on employer sites, {len(li_only)} LinkedIn-only")
+
     log("[3/5] Title and location screen ...")
     cand = []
     for j in raw_jobs:
@@ -576,7 +597,7 @@ def main():
         "posted": datetime.fromtimestamp(j["posted"], timezone.utc).strftime("%Y-%m-%d") if j.get("posted") else None,
         "age_days": j["age_days"], "level": j["level"], "years_required": j["years_required"],
         "years_preferred": j["years_preferred"], "flags": sorted(set(j["flags"])), "positives": j["positives"],
-        "salary": j.get("salary"), "other_urls": j.get("other_urls", [])[:8], "score": j["score"], "snippet": j["snippet"], "skills": j["skills"],
+        "salary": j.get("salary"), "linkedin_url": j.get("linkedin_url"), "other_urls": j.get("other_urls", [])[:8], "score": j["score"], "snippet": j["snippet"], "skills": j["skills"],
         "first_seen": datetime.fromtimestamp(j["first_seen"], timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
     } for j in sorted(final, key=lambda j: -j["score"])]
 
@@ -588,6 +609,7 @@ def main():
         "stats": {**dict(stats), **{f"excluded:{k}": v for k, v in excluded.items()}, "kept": len(out_jobs), "seconds": round(time.time() - t0)},
         "jobs": out_jobs,
         "links": edges,
+        "linkedin": linkedin_status(),
     }
     (ROOT / "data").mkdir(exist_ok=True)
     (ROOT / "data" / "jobs.json").write_text(json.dumps(payload, indent=1), encoding="utf-8")
@@ -608,6 +630,37 @@ def evidence(j):
         if m:
             out[k] = re.sub(r"\s+", " ", text[max(0, m.start() - 80): m.end() + 80])
     return out
+
+
+def load_linkedin_leads():
+    """Run the LinkedIn feed (PC only) and return all LinkedIn leads still inside max_age_days.
+
+    Leads accumulate in data/linkedin_leads.json, so a job found yesterday stays listed even
+    though each search only looks at the last 24 hours."""
+    p = ROOT / "data" / "linkedin_leads.json"
+    try:
+        stored = {l.get("id") or l["url"]: l for l in json.loads(p.read_text(encoding="utf-8"))}
+    except (OSError, ValueError, KeyError):
+        stored = {}
+    li = CFG.get("linkedin") or {}
+    if li.get("enabled") and not os.environ.get("GITHUB_ACTIONS"):
+        log("   LinkedIn public search (slow on purpose) ...")
+        for l in linkedin.fetch_leads(li, ROOT, log):
+            l.setdefault("first_found", NOW)
+            stored[l["id"]] = {**stored.get(l["id"], {}), **l}
+    cutoff = NOW - CFG["max_age_days"] * 86400
+    leads = [l for l in stored.values() if (l.get("posted") or l.get("first_found") or NOW) >= cutoff]
+    if stored:
+        p.write_text(json.dumps(leads), encoding="utf-8")
+    return leads
+
+
+def linkedin_status():
+    try:
+        s = json.loads((ROOT / "data" / "linkedin_status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {k: s.get(k) for k in ("last_result", "paused_until", "last_ok", "strikes")}
 
 
 def pretty_company(c):
