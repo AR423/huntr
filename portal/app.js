@@ -18,7 +18,7 @@ const FLAG_NAMES = {
   work_auth_only:'Says “authorized to work” (sponsorship unclear)', staffing_c2c:'Staffing / contract wording',
   onsite_government:'Government site', level_ii_title:'“II” in title', opt_cpt_friendly:'Mentions OPT/CPT/F-1',
   will_sponsor:'Says it sponsors visas',
-  linkedin_only:'LinkedIn only: not found on employer site (check it is real)'
+  board_only:'Only on job boards: not found on employer site (check it is real)'
 };
 
 // ---------- saved state (filters + per-job marks), kept in this browser only
@@ -87,7 +87,7 @@ function visible() {
     if (st.length && !(j.states.some(s => st.includes(s)) || (j.remote && st.includes('REMOTE')))) return false;
     if (F.noflags && j.flags.length) return false;
     if (F.posonly && !j.positives.length) return false;
-    if (F.nolinkedinonly && j.source === 'linkedin') return false;
+    if (F.nolinkedinonly && (j.flags || []).includes('board_only')) return false;
     if (F.saved && !m.saved) return false;
     if (F.hideapplied && m.applied) return false;
     if (F.hidehidden && m.hidden) return false;
@@ -162,7 +162,7 @@ function renderList(jobs) {
     const m = store.marks[j.key] || {};
     return `<div class="card" data-key="${esc(j.key)}" tabindex="0"><span class="bar" style="background:${COLOR[j.zone]}"></span>
       <div><h3>${esc(j.title)}</h3><div class="meta">${esc(j.company)} · ${esc(j.locations.slice(0,3).join(' / '))}${j.posted ? ' · ' + esc(j.posted) : ''}</div>
-      ${isNew(j) ? '<span class="tag new">New</span>' : ''}<span class="tag">${esc(j.zone)}</span>${j.linkedin_url || j.source === 'linkedin' ? '<span class="tag">LinkedIn</span>' : ''}${m.saved ? '<span class="tag good">Saved</span>' : ''}${m.applied ? '<span class="tag good">Applied</span>' : ''}
+      ${isNew(j) ? '<span class="tag new">New</span>' : ''}<span class="tag">${esc(j.zone)}</span>${(j.also_on || []).map(p => `<span class="tag">${esc(p)}</span>`).join('')}${m.saved ? '<span class="tag good">Saved</span>' : ''}${m.applied ? '<span class="tag good">Applied</span>' : ''}
       ${j.positives.map(p => `<span class="tag good">${esc(FLAG_NAMES[p] || p)}</span>`).join('')}${j.flags.map(f => `<span class="tag warn">${esc(FLAG_NAMES[f] || f)}</span>`).join('')}</div>
       <span class="score">${pscore(j)}</span></div>`;
   }).join('') : '<p class="small">No postings match these filters. Try widening the zones, age or score.</p>';
@@ -197,7 +197,7 @@ function openJob(j) {
       <dt>Level</dt><dd>${esc(j.level)} · ${esc(yrs)}${j.years_preferred != null ? `, ${j.years_preferred} preferred` : ''}</dd>
       ${j.salary ? `<dt>Pay</dt><dd>${esc(j.salary)}</dd>` : ''}
       <dt>First seen</dt><dd>${j.first_seen ? esc(new Date(j.first_seen).toLocaleString()) : 'unknown'}${isNew(j) ? ' <span class="tag new">New</span>' : ''}</dd>
-      <dt>Source</dt><dd>${esc(j.source)}</dd>
+      <dt>Source</dt><dd>${esc(j.source === 'jsearch' ? 'Google Jobs (JSearch)' : j.source)}${(j.also_on || []).length ? ' · also on ' + esc(j.also_on.join(', ')) : ''}</dd>
       ${j.positives.length ? `<dt>Good signs</dt><dd>${j.positives.map(p => esc(FLAG_NAMES[p] || p)).join('<br>')}</dd>` : ''}
       ${j.flags.length ? `<dt>Check first</dt><dd>${j.flags.map(f => esc(FLAG_NAMES[f] || f)).join('<br>')}</dd>` : ''}
     </dl>
@@ -225,7 +225,7 @@ function updateFigs() {
     `<span><b>${(s.postings_scanned || 0).toLocaleString()}</b>postings scanned</span><span><b>${(s.boards_live || 0).toLocaleString()}</b>employer boards</span>` +
     `<span><b>${ex.toLocaleString()}</b>filtered out for clearance, citizenship, sponsorship, seniority or age</span>` + (applied ? `<span><b>${applied}</b>applied</span>` : '');
   const li = D.linkedin;
-  $('linote').textContent = !li ? '' : li.paused_until && li.paused_until * 1000 > NOW
+  $('linote').textContent = !li ? '' : li.disabled ? 'LinkedIn search is switched off: LinkedIn refused scripted access twice. LinkedIn jobs still arrive through Google Jobs (JSearch).' : li.paused_until && li.paused_until * 1000 > NOW
     ? `LinkedIn paused until ${new Date(li.paused_until * 1000).toLocaleString()} because LinkedIn limited our searches. Other sources still update.`
     : li.last_result && li.last_result !== 'ok' ? `LinkedIn last run: ${li.last_result}.` : '';
   $('gen').textContent = `Last scan ${D.generated}${ago != null ? ` (${ago < 1 ? 'under an hour' : ago + (ago === 1 ? ' hour' : ' hours')} ago)` : ''}. Scans run every 3 hours.`;

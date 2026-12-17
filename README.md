@@ -19,6 +19,12 @@ To refresh automatically, add `run.bat` to Windows Task Scheduler (for example d
 
 Employer boards are found automatically from links in the SimplifyJobs, vanshb03, speedyapply and jobright GitHub lists (about 1,900 boards), plus the security companies listed in `config/companies.json`. Add any company there by its board slug.
 
+## LinkedIn and Google Jobs (JSearch)
+
+* **JSearch** returns Google for Jobs results, which include LinkedIn, Indeed and employer postings, through a licensed API. To turn it on, get a free key (200 requests a month) at openwebninja.com, then create `config/secrets.json` containing `{"jsearch_api_key": "YOUR_KEY"}`. If your key comes from RapidAPI instead, set `"provider": "rapidapi"` under `jsearch` in `config/profile.json`. huntr spreads 180 requests evenly over the month. `secrets.json` is git-ignored, so the key never goes to GitHub.
+* **LinkedIn public search** is a logged-out search that only runs on your PC. If LinkedIn blocks it, it pauses for 1, 2, 4 and then 7 days. If LinkedIn refuses the very first request twice, the search switches itself off.
+* Every lead is looked up on the employer's own job board. When it's found there, you get the direct apply link and a badge saying where else it was advertised. When it isn't found and the only link is a job board, the job is flagged "Only on job boards" and ranked lower. Staffing-agency posts are dropped.
+
 ## What gets filtered out (config/profile.json)
 
 * Not a cyber role, or a physical-security / chip "SoC" role

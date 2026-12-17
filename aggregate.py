@@ -23,6 +23,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+import jsearch
 import linkedin
 
 ROOT = Path(__file__).resolve().parent
@@ -367,8 +368,8 @@ def evaluate(job):
         excl = [e for e in excl if e != "no_sponsorship"]
     job["excluded_for"] = sorted(set(excl))
     job["flags"] = [k for k, r in SOFT.items() if r.search(text) or (k == "defense_contractor" and r.search(job["company"]))]
-    if job.get("linkedin_only"):
-        job["flags"].append("linkedin_only")
+    if job.get("board_only"):
+        job["flags"].append("board_only")
     job["positives"] = [k for k, r in POS.items() if r.search(job.get("description") or "")]
     req, pref = years_required(job.get("description") or "")
     job["years_required"], job["years_preferred"] = req, pref
@@ -412,7 +413,9 @@ def score(job):
         s += 5  # direct employer ATS link
     if job.get("linkedin_url"):
         s += 3  # also advertised on LinkedIn: actively recruiting
-    if job.get("linkedin_only") and not job.get("description"):
+    if job.get("board_only"):
+        s -= 5  # no employer link to verify the job is real
+    if job.get("board_only") and not job.get("description"):
         s -= 8  # couldn't check eligibility text
     if job["us"] == "unknown":
         s -= 5
@@ -507,17 +510,20 @@ def main():
     stats["postings_scanned"] = len(raw_jobs)
     log(f"   {len(raw_jobs)} postings scanned from {stats['boards_live']} live boards")
 
-    log("[2b] LinkedIn ...")
-    leads = load_linkedin_leads()
+    log("[2b] LinkedIn and Google Jobs (JSearch) ...")
+    leads = load_board_leads()
     if leads:
         ats = [j for j in raw_jobs if j["ats"] in ("greenhouse", "lever", "ashby")]
-        li_matched, li_only = linkedin.merge_leads(leads, ats, stats)
+        matched, board_only = linkedin.merge_leads(leads, ats, stats)
         for j in ats:
-            if j["url"] in li_matched:
-                j["linkedin_url"] = li_matched[j["url"]]
-        raw_jobs += li_only
-        stats["src:linkedin"] = len(leads)
-        log(f"   LinkedIn: {len(leads)} leads, {len(li_matched)} found on employer sites, {len(li_only)} LinkedIn-only")
+            lead = matched.get(j["url"])
+            if lead:
+                if "linkedin.com" in (lead.get("url") or ""):
+                    j["linkedin_url"] = lead["url"]
+                j.setdefault("also_on", []).append(lead.get("publisher") or lead.get("via", "linkedin"))
+        raw_jobs += board_only
+        stats["src:board_leads"] = len(leads)
+        log(f"   {len(leads)} board leads: {len(matched)} found on employer sites, {len(board_only)} kept from boards")
 
     log("[3/5] Title and location screen ...")
     cand = []
@@ -597,7 +603,7 @@ def main():
         "posted": datetime.fromtimestamp(j["posted"], timezone.utc).strftime("%Y-%m-%d") if j.get("posted") else None,
         "age_days": j["age_days"], "level": j["level"], "years_required": j["years_required"],
         "years_preferred": j["years_preferred"], "flags": sorted(set(j["flags"])), "positives": j["positives"],
-        "salary": j.get("salary"), "linkedin_url": j.get("linkedin_url"), "other_urls": j.get("other_urls", [])[:8], "score": j["score"], "snippet": j["snippet"], "skills": j["skills"],
+        "salary": j.get("salary"), "linkedin_url": j.get("linkedin_url"), "also_on": sorted(set(j.get("also_on", []))), "other_urls": j.get("other_urls", [])[:8], "score": j["score"], "snippet": j["snippet"], "skills": j["skills"],
         "first_seen": datetime.fromtimestamp(j["first_seen"], timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
     } for j in sorted(final, key=lambda j: -j["score"])]
 
@@ -632,12 +638,12 @@ def evidence(j):
     return out
 
 
-def load_linkedin_leads():
-    """Run the LinkedIn feed (PC only) and return all LinkedIn leads still inside max_age_days.
+def load_board_leads():
+    """Run the LinkedIn feed (PC only) and the JSearch feed; return all leads inside max_age_days.
 
-    Leads accumulate in data/linkedin_leads.json, so a job found yesterday stays listed even
+    Leads accumulate in data/board_leads.json, so a job found yesterday stays listed even
     though each search only looks at the last 24 hours."""
-    p = ROOT / "data" / "linkedin_leads.json"
+    p = ROOT / "data" / "board_leads.json"
     try:
         stored = {l.get("id") or l["url"]: l for l in json.loads(p.read_text(encoding="utf-8"))}
     except (OSError, ValueError, KeyError):
@@ -646,6 +652,11 @@ def load_linkedin_leads():
     if li.get("enabled") and not os.environ.get("GITHUB_ACTIONS"):
         log("   LinkedIn public search (slow on purpose) ...")
         for l in linkedin.fetch_leads(li, ROOT, log):
+            l.setdefault("first_found", NOW)
+            stored[l["id"]] = {**stored.get(l["id"], {}), **l}
+    js = CFG.get("jsearch") or {}
+    if js.get("enabled"):
+        for l in jsearch.fetch_leads(js, ROOT, log):
             l.setdefault("first_found", NOW)
             stored[l["id"]] = {**stored.get(l["id"], {}), **l}
     cutoff = NOW - CFG["max_age_days"] * 86400
@@ -660,7 +671,7 @@ def linkedin_status():
         s = json.loads((ROOT / "data" / "linkedin_status.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return {k: s.get(k) for k in ("last_result", "paused_until", "last_ok", "strikes")}
+    return {k: s.get(k) for k in ("last_result", "paused_until", "last_ok", "strikes", "disabled")}
 
 
 def pretty_company(c):

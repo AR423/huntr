@@ -64,5 +64,20 @@
       3,
       7
     ]
+  },
+  "jsearch": {
+    "_comment": "Google for Jobs results (includes LinkedIn) via the JSearch API. Put your key in config/secrets.json as {\"jsearch_api_key\": \"...\"}. provider: openwebninja or rapidapi, whichever site you got the key from. Free plan = 200 requests/month; huntr spreads monthly_budget evenly over the days.",
+    "enabled": true,
+    "provider": "openwebninja",
+    "monthly_budget": 180,
+    "date_posted": "3days",
+    "queries": [
+      "entry level cybersecurity analyst",
+      "junior security engineer",
+      "SOC analyst",
+      "associate security analyst",
+      "GRC analyst entry level",
+      "new grad security engineer"
+    ]
   }
 }

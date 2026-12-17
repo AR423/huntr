@@ -105,28 +105,31 @@ def merge_leads(leads, ats_jobs, stats):
             stats[f"linkedin:dropped {why}"] += 1
             continue
         ext = lead.get("apply_url") or ""
-        if "linkedin.com" in ext:
-            ext = ""
+        if re.search(r"linkedin\.com|indeed\.com|ziprecruiter|glassdoor|monster\.com|simplyhired", ext):
+            ext = ""  # a job board, not the employer
         hit, score = idx.find(lead)
         if not hit and ext:
             hit = idx.by_url.get(re.sub(r"[?#].*$", "", ext.lower()).rstrip("/"))
         if hit:
-            matched[hit.get("url")] = lead.get("url")
+            matched[hit.get("url")] = lead
             stats["linkedin:matched to employer site"] += 1
             continue
         stats["linkedin:not on employer site"] += 1
+        via = lead.get("via", "linkedin")
+        li = lead.get("url", "") if "linkedin.com" in lead.get("url", "") else None
         unmatched.append({
-            "source": "linkedin",
-            "ats": "linkedin",
+            "source": via,
+            "ats": via,
             "company": lead.get("company", ""),
             "title": lead.get("title", ""),
             "locations": [lead.get("location", "")] if lead.get("location") else [],
             "url": lead.get("url", ""),
             "apply_url": ext or lead.get("url", ""),
-            "linkedin_url": lead.get("url", ""),
+            "linkedin_url": li,
+            "also_on": [lead.get("publisher") or ("LinkedIn" if li else via)],
             "posted": lead.get("posted"),
             "description": lead.get("description") or "",
-            "linkedin_only": not ext,  # Easy Apply only: no employer link to verify against
+            "board_only": not ext,  # only on a job board (e.g. LinkedIn Easy Apply): no employer link to verify against
         })
     return matched, unmatched
 
@@ -240,6 +243,9 @@ def fetch_leads(cfg, root, log=print):
         keep = {k: v for k, v in cache.items() if v.get("cached_at", 0) > cutoff}
         cache_p.write_text(json.dumps(keep), encoding="utf-8")
 
+    if status.get("disabled"):
+        log("   LinkedIn search is switched off after repeated blocks (set strikes to 0 and disabled to false in data/linkedin_status.json to retry)")
+        return []
     if status.get("paused_until", 0) > now:
         status["last_result"] = "paused"
         log(f"   LinkedIn paused until {time.strftime('%Y-%m-%d %H:%M', time.localtime(status['paused_until']))} after a block")
@@ -282,6 +288,9 @@ def fetch_leads(cfg, root, log=print):
         pause_days = min(7, 2 ** (strikes - 1))
         status.update({"strikes": strikes, "paused_until": now + pause_days * 86400, "last_result": f"blocked ({e})",
                        "last_blocked": now, "last_requests": requests})
+        if strikes >= cfg.get("disable_after_blocks", 2) and requests == 0:
+            status["disabled"] = True  # refused on the first request again: LinkedIn rejects scripted access, stop trying
+            status["last_result"] = "switched off: LinkedIn refused scripted access twice"
         log(f"   LinkedIn blocked us ({e}) after {requests} requests; pausing it for {pause_days} day(s). Other sources unaffected.")
     except Exception as e:  # network trouble etc.: keep what we have, don't count as a block
         status.update({"last_result": f"error ({type(e).__name__})"})
