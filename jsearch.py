@@ -108,7 +108,11 @@ def fetch_leads(cfg, root, log=print):
             with urllib.request.urlopen(req, timeout=40) as r:
                 payload = json.loads(r.read())
         except urllib.error.HTTPError as e:
-            log(f"   JSearch error HTTP {e.code} on '{q}'" + (" (check your key / plan)" if e.code in (401, 403) else ""))
+            try:
+                msg = json.loads(e.read()).get("error", {}).get("message", "")
+            except Exception:
+                msg = ""
+            log(f"   JSearch error HTTP {e.code} on '{q}': {msg or 'no message'}" + (" (check your key and that you're subscribed to JSearch's free plan)" if e.code in (401, 403) else ""))
             if e.code in (401, 403, 429):
                 break
             continue
