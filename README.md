@@ -8,9 +8,15 @@ Finds entry-level US cybersecurity postings, removes the ones you can't take, an
 2. Double-click `run.bat`. It collects fresh postings (about a minute) and opens `portal/index.html` in your browser.
 3. To only look at the last results without refreshing, open `portal/index.html` directly.
 
-The first time you run it, `run.bat` also creates a Windows task called **huntr scan** that refreshes the postings at 8 AM and 8 PM in the background (no window, about a minute of CPU; if the PC was off it runs as soon as it's back on). The scan log is in `data/scan.log`. Refresh the portal page to see new results. To remove the task: `Unregister-ScheduledTask -TaskName "huntr scan" -Confirm:$false` in PowerShell.
+The first time you run it, `run.bat` also creates a Windows task called **huntr scan** that refreshes the postings at 8 AM and 8 PM in the background (no window, about a minute of CPU; if the PC was off it runs as soon as it's back on). The 8 PM scan also commits the day's results (`data/state.json`, `data/jobs.json`, `portal/data.js`) and pushes them to GitHub, so every device that pulls gets them. The scan log is in `data/scan.log`; refresh the portal page to see new results. To push results by hand: `py scheduled_scan.py --commit`. To remove the task: `Unregister-ScheduledTask -TaskName "huntr scan" -Confirm:$false` in PowerShell.
 
-Scans no longer run on GitHub. The GitHub workflow only runs if you press **Run workflow** on the Actions tab, so the public GitHub Pages copy only updates when you do that.
+Everything runs on your PC: GitHub only stores the code and the daily results (no GitHub Actions).
+
+### Setting up another device
+
+1. Install Python 3.9+ and Git, then `git clone https://github.com/AR423/huntr` and sign in to GitHub when Git asks (needed for the evening push).
+2. Copy these private files from your main PC; they are never on GitHub: `config/secrets.json` (JSearch key) and the `config/resume/` folder (master resume, zone wording, template).
+3. Double-click `run.bat`. If two devices both run the evening scan, the later one pulls first and its newer results win.
 
 ## Where the jobs come from
 
