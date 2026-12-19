@@ -188,6 +188,7 @@ function openJob(j) {
       <button class="btn" data-m="saved" aria-pressed="${!!m.saved}">Save</button>
       <button class="btn" data-m="applied" aria-pressed="${!!m.applied}">Applied</button>
       <button class="btn" data-m="hidden" aria-pressed="${!!m.hidden}">Dismiss</button>
+      <button class="btn primary" id="dtailor">Tailor my resume</button>
     </div>
     <dl>
       <dt>Match score</dt><dd>${pscore(j)} / 100${MINE.size && j.skills.length ? ` (you have ${fit(j).length} of ${j.skills.length} listed skills)` : ''}</dd>
@@ -205,6 +206,7 @@ function openJob(j) {
     <p>${esc(j.snippet || 'No description in the feed; open the posting for details.')}</p>`;
   $('detail').classList.add('on');
   $('dclose').onclick = closeJob;
+  $('dtailor').onclick = () => openTailor(j);
   $('detail').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     const mm = mark(j.key); mm[b.dataset.m] = !mm[b.dataset.m]; save();
     b.setAttribute('aria-pressed', !!mm[b.dataset.m]);
@@ -213,7 +215,85 @@ function openJob(j) {
   });
 }
 function closeJob() { $('detail').classList.remove('on'); openKey = null; }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeJob(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('tailor').classList.contains('on')) closeTailor(); else closeJob(); } });
+
+// ---------- resume tailor (needs the local server that run.bat starts)
+const SERVER = 'http://127.0.0.1:8765';
+const LOCAL = location.origin === SERVER || location.origin === 'http://localhost:8765';
+let tailorState = null;
+function closeTailor() { $('tailor').classList.remove('on'); }
+$('tclose').onclick = closeTailor;
+$('tailor').addEventListener('click', e => { if (e.target.id === 'tailor') closeTailor(); });
+
+const zslug = z => z.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+async function openTailor(j) {
+  $('tailor').classList.add('on');
+  $('tjob').textContent = `${j.title} · ${j.company} · ${j.zone}`;
+  if (!LOCAL) {
+    const f = `../output/resumes/zones/Rangari_Amey_${zslug(j.zone)}`;
+    $('tbody').innerHTML = location.protocol === 'file:'
+      ? `<p>Ready-made ${esc(j.zone)} resume: <a class="apply" href="${f}.docx">Download .docx</a><a class="apply" href="${f}.pdf">PDF</a></p>
+         <p class="small">To tailor it to this posting, start huntr with <b>run.bat</b> (or open <a href="${SERVER}/portal/index.html">${SERVER}</a> if it is already running).</p>`
+      : `<p>Resumes are made by huntr on your PC. Double-click <b>run.bat</b>, or if it is already running open
+         <a href="${SERVER}/portal/index.html">${SERVER}</a>, then click Tailor my resume again.</p>`;
+    return;
+  }
+  $('tbody').innerHTML = '<p class="small">Loading…</p>';
+  let st = {}, desc = {description: j.snippet || '', source: 'short snippet only'};
+  try {
+    [st, desc] = await Promise.all([fetch('/api/status').then(r => r.json()), fetch('/api/description?key=' + encodeURIComponent(j.key)).then(r => r.ok ? r.json() : desc)]);
+  } catch (e) {
+    $('tbody').innerHTML = '<p>huntr is not running. Double-click <b>run.bat</b> and try again.</p>'; return;
+  }
+  if (!st.master) { $('tbody').innerHTML = '<p>Your master resume is missing: put master_resume.json and template.docx in config/resume (see README).</p>'; return; }
+  tailorState = {job: j};
+  $('tbody').innerHTML = `
+    <h3 style="margin-top:14px">Ready-made ${esc(j.zone)} resume</h3>
+    <div id="tzone" class="small">Preparing…</div>
+    <h3 style="margin-top:18px">Tailor it to this posting</h3>
+    <p class="small">Starts from the ${esc(j.zone)} wording, then picks and orders your projects, skills and coursework for this posting and names the role in the summary. Uses only what is in your resume and CV. Posting text: ${esc(desc.source)}. ${desc.source === 'short snippet only' ? '<b>Paste the full posting below for a much better match.</b>' : 'Edit it if needed.'}</p>
+    <label for="tdesc" class="small">Job posting</label>
+    <textarea id="tdesc">${esc(desc.description)}</textarea>
+    ${st.ai ? '<div class="row2"><label class="row"><input type="checkbox" id="tai"> Also rewrite the lines for this exact posting with Claude (uses your API key)</label></div>' : ''}
+    <button class="btn primary" id="tgo">Tailor to this posting</button>
+    <div id="tout" aria-live="polite"></div>`;
+  $('tgo').onclick = runTailor;
+  fetch('/api/zone?zone=' + encodeURIComponent(j.zone)).then(r => r.json()).then(z => {
+    if (z.error) throw new Error(z.error);
+    $('tzone').innerHTML = `<a class="apply" href="${esc(z.docx_url)}">Download .docx</a>${z.pdf_url ? `<a class="apply" href="${esc(z.pdf_url)}">PDF</a>` : ''}
+      <div>Projects: ${esc(z.projects.map(t => t.split(' — ')[0]).join(', '))}${z.zone !== j.zone ? ` (general resume; no ready-made one for ${esc(j.zone)})` : ''}</div>`;
+  }).catch(e => { $('tzone').textContent = 'Could not prepare it: ' + e.message; });
+}
+
+async function runTailor() {
+  const b = $('tgo'), ai = !!($('tai') && $('tai').checked);
+  b.disabled = true; b.textContent = ai ? 'Working… (about a minute with Claude)' : 'Working…';
+  $('tout').innerHTML = '';
+  try {
+    const r = await fetch('/api/tailor', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({key: tailorState.job.key, description: $('tdesc').value, ai})});
+    const rep = await r.json();
+    if (!r.ok) throw new Error(rep.error || r.statusText);
+    const mm = mark(tailorState.job.key); mm.resume = rep.docx; mm.saved = true; save();
+    const diff = c => `<div class="diff"><div class="small">${esc(c.id)}</div><div class="old">${esc(c.before)}</div><div class="new">${esc(c.after)}</div></div>`;
+    const rej = c => `<div class="diff"><div class="small">${esc(c.id)}: kept your original because ${esc(c.why.join('; '))}</div><div class="old">${esc(c.proposed)}</div></div>`;
+    $('tout').innerHTML = `
+      <p style="margin-top:14px"><a class="apply" href="${esc(rep.docx_url)}">Download .docx</a>${rep.pdf_url ? `<a class="apply" href="${esc(rep.pdf_url)}">Download PDF</a>` : ''}
+      <span class="small">${rep.pages ? rep.pages + ' page' + (rep.pages > 1 ? 's' : '') : 'Page count not checked (no Word or LibreOffice found)'} · saved in output/resumes</span></p>
+      <p class="small">Wording: ${esc(rep.wording)}</p>
+      ${rep.ai.note ? `<p class="small" style="color:#ffcf8a">Claude: ${esc(rep.ai.note)}</p>` : ''}
+      <h3 style="margin-top:12px">Projects, in this order</h3>
+      <ol>${rep.projects_used.map(p => `<li>${esc(p.title)} <span class="small">matches ${esc(p.matches.join(', '))}</span></li>`).join('')}</ol>
+      <p class="small">Left out: ${esc(rep.projects_left_out.map(p => p.title.split(' — ')[0]).join(', '))}</p>
+      <p class="small">Posting focus: ${esc(rep.posting_focus.join(', '))} · Skills order: ${esc(rep.skills_order.join(', '))} · Coursework: ${esc(rep.coursework.join(', '))}</p>
+      <h3 style="margin-top:12px">Summary</h3><p>${esc(rep.summary)}</p>
+      ${rep.changes.length ? `<h3 style="margin-top:12px">Lines that differ from your resume (${rep.changes.length})</h3>${rep.changes.map(diff).join('')}` : ''}
+      ${rep.rejected_rewrites.length ? `<h3 style="margin-top:12px">Rewrites thrown out by the fact check (${rep.rejected_rewrites.length})</h3>${rep.rejected_rewrites.map(rej).join('')}` : ''}`;
+  } catch (e) {
+    $('tout').innerHTML = `<p style="color:#ffb0b0">Could not make the resume: ${esc(e.message)}</p>`;
+  }
+  b.disabled = false; b.textContent = 'Make again';
+}
 
 // ---------- header figures
 function updateFigs() {

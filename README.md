@@ -47,6 +47,23 @@ Softer issues are kept but flagged in the portal: DoD 8570/8140, defense contrac
 * **Save / Applied / Dismiss**: kept in your browser, so applied and dismissed jobs drop out of view next time.
 * **List**: the same results as a ranked list.
 
+## Resumes for each job (checkpoint 4)
+
+Open a job in the portal and click **Tailor my resume**. You get two one-page resumes in your resume's layout, both built only from what is in your resume and CV:
+
+* **Ready-made zone resume**: one per zone (SOC, GRC, Cloud and so on), with hand-picked projects in the best order and a summary and bullets reworded for that kind of role. Ready instantly, no API key or cost. Saved in `output/resumes/zones/`.
+* **Tailored to this posting**: starts from the zone's wording, then scores every project, bullet, skill and course against the posting, keeps the best four projects in order of relevance, reorders skills and coursework, names the role in the summary and trims to one page. Free and offline too. Saved in `output/resumes/`.
+
+Every reworded line is fact-checked against your master resume: a line that adds a number, tool or skill that isn't in your resume or CV is thrown out and your original line is kept. The portal lists each changed line next to the original. When Word or LibreOffice is installed a PDF is made too and the page count is checked.
+
+Setup and files:
+
+1. `run.bat` installs the packages in `requirements.txt` and opens the portal at http://127.0.0.1:8765 (a small local server; close its window to stop it). Opening `portal/index.html` directly still lets you download the ready-made zone resumes, but not tailor to a posting.
+2. Your content is in `config/resume/master_resume.json` (from your resume and CV), the zone picks and wording in `config/resume/zones.json`, and the layout in `config/resume/template.docx`. All three are git-ignored because they hold your details. To add a project, add it to `master_resume.json`; nothing else is ever used.
+3. Optional: with a Claude API key (`"anthropic_api_key"` in `config/secrets.json`) a checkbox appears to also reword lines for the exact posting. It costs a few cents per resume and is off unless you add a key.
+
+Command line: `py tailor.py JOB_KEY` (key from `data/jobs.json`), `py tailor.py --text posting.txt --company X --title Y`, or `py tailor.py --zones` to rebuild the zone resumes.
+
 ## Next checkpoints
 
 * Workday tenants (banks, healthcare, big enterprises run most SOC hiring there)

@@ -622,6 +622,9 @@ def main():
     (ROOT / "portal" / "data.js").write_text("window.HUNTR_DATA = " + json.dumps(payload) + ";\n", encoding="utf-8")
     state_path.write_text(json.dumps(state, separators=(",", ":")), encoding="utf-8")
     (ROOT / "data" / "excluded.json").write_text(json.dumps(audit, indent=1), encoding="utf-8")
+    # full posting text for the resume tailor (git-ignored; not needed by the portal itself)
+    (ROOT / "data" / "descriptions.json").write_text(
+        json.dumps({j["key"]: j.get("description") or "" for j in final}), encoding="utf-8")
     log(f"Done in {payload['stats']['seconds']}s: {len(out_jobs)} jobs kept, {len(edges)} similarity links.")
     log(json.dumps(payload["stats"], indent=1))
 

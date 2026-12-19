@@ -1,0 +1,4 @@
+# Only needed for the resume tailor (the job scan itself uses the standard library).
+python-docx>=1.1
+anthropic>=2.0
+pypdf>=4.0

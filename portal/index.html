@@ -71,6 +71,18 @@ input[type=range]{width:100%;accent-color:var(--cobalt)}
  #ftoggle{display:inline-block}
  main{position:relative}
 }
+#tailor{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:20;padding:12px}
+#tailor.on{display:grid}
+#tailor .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(760px,100%);max-height:calc(100vh - 24px);overflow:auto;padding:20px;position:relative}
+#tailor h2{font-size:22px;margin:0 0 4px}
+#tailor textarea{width:100%;min-height:180px;background:#0a0f20;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px/1.45 Inter,sans-serif;color:var(--ink)}
+#tailor .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+#tailor .diff{border-left:3px solid var(--line);padding:4px 10px;margin:8px 0;font-size:13px}
+#tailor .diff .old{color:var(--mute);text-decoration:line-through}
+#tailor .diff .new{color:#c9f5dd}
+#tailor ol{padding-left:20px;font-size:14px}
+.btn.primary{background:var(--accent);color:#101418;border-color:var(--accent);font-weight:600}
+.btn:disabled{opacity:.6;cursor:wait}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -131,6 +143,12 @@ input[type=range]{width:100%;accent-color:var(--cobalt)}
     <div id="list"></div>
     <div id="hint">Drag to rotate, scroll to zoom, click a dot to open the posting.</div>
     <div id="detail" role="dialog" aria-label="Job details"></div>
+    <div id="tailor" role="dialog" aria-modal="true" aria-labelledby="ttitle"><div class="box">
+      <button class="close" id="tclose" aria-label="Close">×</button>
+      <h2 id="ttitle">Tailored resume</h2>
+      <div class="small" id="tjob"></div>
+      <div id="tbody"></div>
+    </div></div>
   </section>
 </main>
 <script src="data.js"></script>

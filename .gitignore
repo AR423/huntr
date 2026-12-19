@@ -8,3 +8,6 @@ data/linkedin_cache.json
 data/linkedin_status.json
 config/secrets.json
 data/jsearch_usage.json
+output/
+config/resume/
+data/descriptions.json
