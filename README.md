@@ -8,7 +8,9 @@ Finds entry-level US cybersecurity postings, removes the ones you can't take, an
 2. Double-click `run.bat`. It collects fresh postings (about a minute) and opens `portal/index.html` in your browser.
 3. To only look at the last results without refreshing, open `portal/index.html` directly.
 
-To refresh automatically, add `run.bat` to Windows Task Scheduler (for example daily at 8 AM). Postings get most applications in their first few days, so daily or twice daily is worth it.
+The first time you run it, `run.bat` also creates a Windows task called **huntr scan** that refreshes the postings at 8 AM and 8 PM in the background (no window, about a minute of CPU; if the PC was off it runs as soon as it's back on). The scan log is in `data/scan.log`. Refresh the portal page to see new results. To remove the task: `Unregister-ScheduledTask -TaskName "huntr scan" -Confirm:$false` in PowerShell.
+
+Scans no longer run on GitHub. The GitHub workflow only runs if you press **Run workflow** on the Actions tab, so the public GitHub Pages copy only updates when you do that.
 
 ## Where the jobs come from
 

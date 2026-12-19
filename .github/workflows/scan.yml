@@ -1,12 +1,9 @@
 name: Scan for new jobs
 
+# Scans now run on Ace's PC (Windows task "huntr scan", 8 AM and 8 PM; see README).
+# This workflow only runs when started by hand with the "Run workflow" button.
 on:
-  schedule:
-    - cron: "17 */3 * * *"   # every 3 hours (UTC); GitHub may start it a few minutes late
-  workflow_dispatch:          # "Run workflow" button for an on-demand scan
-  push:
-    branches: [main]
-    paths: ["aggregate.py", "config/**", "portal/**", ".github/workflows/**"]
+  workflow_dispatch:
 
 permissions:
   contents: write   # commit data/state.json (remembers when each job was first seen)

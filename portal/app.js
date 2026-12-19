@@ -308,7 +308,7 @@ function updateFigs() {
   $('linote').textContent = !li ? '' : li.disabled ? 'LinkedIn search is switched off: LinkedIn refused scripted access twice. LinkedIn jobs still arrive through Google Jobs (JSearch).' : li.paused_until && li.paused_until * 1000 > NOW
     ? `LinkedIn paused until ${new Date(li.paused_until * 1000).toLocaleString()} because LinkedIn limited our searches. Other sources still update.`
     : li.last_result && li.last_result !== 'ok' ? `LinkedIn last run: ${li.last_result}.` : '';
-  $('gen').textContent = `Last scan ${D.generated}${ago != null ? ` (${ago < 1 ? 'under an hour' : ago + (ago === 1 ? ' hour' : ' hours')} ago)` : ''}. Scans run every 3 hours.`;
+  $('gen').textContent = `Last scan ${D.generated}${ago != null ? ` (${ago < 1 ? 'under an hour' : ago + (ago === 1 ? ' hour' : ' hours')} ago)` : ''}. Scans run at 8 AM and 8 PM on your PC.`;
 }
 
 // ---------- apply filters
