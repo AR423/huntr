@@ -138,7 +138,7 @@ function initGraph() {
 }
 
 function drawLabels() {
-  if (G && !$('list').classList.contains('on')) {
+  if (G && $('v3d').getAttribute('aria-pressed') === 'true') {
     const used = new Set(current.map(j => j.zone));
     $('labels').innerHTML = hubs.filter(h => used.has(h.zone)).map(h => {
       const p = G.graph2ScreenCoords(h.fx, h.fy, h.fz);
@@ -172,6 +172,7 @@ $('list').addEventListener('keydown', e => { if (e.key === 'Enter') { const c = 
 
 // ---------- detail panel
 let openKey = null;
+const repaintMarks = () => { if (G) G.nodeColor(G.nodeColor()); renderList(current); updateFigs(); };
 function openJob(j) {
   if (!j) return;
   openKey = j.key;
@@ -190,6 +191,7 @@ function openJob(j) {
       <button class="btn" data-m="hidden" aria-pressed="${!!m.hidden}">Dismiss</button>
       <button class="btn primary" id="dtailor">Tailor my resume</button>
     </div>
+    <p class="err" id="dmsg" aria-live="polite"></p>
     <dl>
       <dt>Match score</dt><dd>${pscore(j)} / 100${MINE.size && j.skills.length ? ` (you have ${fit(j).length} of ${j.skills.length} listed skills)` : ''}</dd>
       ${j.skills.length ? `<dt>Skills asked</dt><dd>${j.skills.map(k => `<span class="tag${MINE.has(norm(k)) ? ' good' : ''}">${esc(k)}</span>`).join('')}</dd>` : ''}
@@ -208,18 +210,114 @@ function openJob(j) {
   $('dclose').onclick = closeJob;
   $('dtailor').onclick = () => openTailor(j);
   $('detail').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+    if (b.dataset.m === 'applied') return toggleApplied(j);
     const mm = mark(j.key); mm[b.dataset.m] = !mm[b.dataset.m]; save();
     b.setAttribute('aria-pressed', !!mm[b.dataset.m]);
-    if (G) G.nodeColor(G.nodeColor());
-    renderList(current); updateFigs();
+    repaintMarks();
   });
 }
 function closeJob() { $('detail').classList.remove('on'); openKey = null; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('tailor').classList.contains('on')) closeTailor(); else closeJob(); } });
 
-// ---------- resume tailor (needs the local server that run.bat starts)
+// ---------- local server (started by run.bat): saves applications and makes resumes
 const SERVER = 'http://127.0.0.1:8765';
 const LOCAL = location.origin === SERVER || location.origin === 'http://localhost:8765';
+const RESTART = 'Close the "huntr portal" window and double-click run.bat to start it again.';
+
+// ---------- application tracker (table saved by the local server in data/applications.json)
+// Each applied mark keeps what the table needs (mark.app) until the server confirms the row (mark.tracked).
+let APPS = null, appsError = '';
+const STATUSES = [['applied','Applied'],['in process','In process'],['accepted','Accepted'],['rejected','Rejected']];
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+async function callApps(body) {
+  if (!LOCAL) throw new Error('The table is kept by huntr on your PC.');
+  let r;
+  try {
+    r = await fetch('/api/applications', body && {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  } catch (e) { throw new Error('huntr is not running. Double-click run.bat.'); }
+  if (r.status === 404) throw new Error('huntr is still running the older version. ' + RESTART);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  APPS = d.applications; appsError = '';
+  // the table decides what counts as applied; marks it has never seen are left for syncApps to add
+  const keys = new Set(APPS.map(a => a.key));
+  for (const k of keys) { const m = mark(k); m.applied = m.tracked = true; delete m.app; }
+  for (const [k, m] of Object.entries(store.marks)) if (m.tracked && !keys.has(k)) { m.applied = false; delete m.tracked; }
+  save();
+}
+
+// load the table and add any job marked applied that isn't in it yet (older marks, or marked while huntr was off)
+async function syncApps() {
+  try {
+    await callApps();
+    const jobs = Object.entries(store.marks).filter(([, m]) => m.applied && !m.tracked).map(([key, m]) => ({key, ...m.app}));
+    if (jobs.length) await callApps({action:'add', jobs});
+  } catch (e) { appsError = e.message; }
+  repaintMarks(); renderApps();
+}
+
+async function toggleApplied(j) {
+  const m = mark(j.key), row = (APPS || []).find(a => a.key === j.key);
+  if (m.applied) {
+    if (row) { await removeApp(row); }
+    else { m.applied = false; delete m.app; save(); }
+  } else {
+    m.applied = true;
+    m.app = {date_applied:today(), company:j.company, title:j.title, zone:j.zone, url:j.apply_url || j.url};
+    save();
+    await syncApps();
+  }
+  repaintMarks();
+  if (openKey !== j.key) return;
+  const on = !!mark(j.key).applied;
+  $('detail').querySelector('[data-m=applied]').setAttribute('aria-pressed', on);
+  $('dmsg').textContent = !appsError ? '' : on && !mark(j.key).tracked ? `Marked here, but not in the Applications table yet. ${appsError}` : appsError;
+}
+
+async function removeApp(row) {
+  if (row.status !== 'applied' && !confirm(`Remove ${row.title} at ${row.company} from your applications? Its status is "${row.status}".`)) return;
+  try { await callApps({action:'remove', key:row.key}); } catch (e) { appsError = e.message; }
+  repaintMarks(); renderApps();
+}
+
+function renderApps() {
+  const n = (APPS || []).length;
+  $('vapps').textContent = n ? `Applications (${n})` : 'Applications';
+  const pending = Object.entries(store.marks).filter(([, m]) => m.applied && !m.tracked), waiting = pending.length;
+  const counts = STATUSES.map(([v, name]) => [name, (APPS || []).filter(a => a.status === v).length]).filter(([, c]) => c);
+  if (!LOCAL) {  // another address has its own browser storage, so hand its applied marks over in the link
+    const hand = waiting ? '#applied=' + encodeURIComponent(JSON.stringify(pending.map(([key, m]) => ({key, ...m.app})))) : '';
+    $('apps').innerHTML = `<h2>My applications</h2><p>The table is kept by huntr on your PC. Start huntr with <b>run.bat</b>, then
+      <a href="${esc(SERVER + '/portal/index.html' + hand)}">open your applications</a>${waiting ? ` to add the ${waiting} job${waiting > 1 ? 's' : ''} you marked applied here` : ''}.</p>`;
+    return;
+  }
+  const err = appsError;
+  $('apps').innerHTML = `<h2>My applications</h2>
+    <div class="small">${counts.map(([name, c]) => `${c} ${name.toLowerCase()}`).join(' · ')}</div>
+    <p class="err" id="appmsg" role="alert">${esc(err)}${err && waiting ? ` ${waiting} job${waiting > 1 ? 's' : ''} marked applied will be added then.` : ''}</p>` +
+    (n ? `<div class="wrap"><table><thead><tr><th>Sr. no.</th><th>Company</th><th>Job role</th><th>Zone</th><th>Status</th><th>Date applied</th><th><span class="small">Remove</span></th></tr></thead><tbody>${APPS.map((a, i) => `
+      <tr data-key="${esc(a.key)}"><td class="num">${i + 1}</td><td>${esc(a.company)}</td>
+      <td>${a.url ? `<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</td>
+      <td>${a.zone ? `<span class="sw" style="background:${COLOR[a.zone] || '#94a3b8'}"></span>${esc(a.zone)}` : ''}</td>
+      <td><select data-f="status" data-v="${esc(a.status)}" aria-label="Status for ${esc(a.title)} at ${esc(a.company)}">${STATUSES.map(([v, name]) => `<option value="${v}"${v === a.status ? ' selected' : ''}>${name}</option>`).join('')}</select></td>
+      <td><input type="date" data-f="date_applied" value="${esc(a.date_applied)}" aria-label="Date applied for ${esc(a.title)} at ${esc(a.company)}"></td>
+      <td><button class="linkbtn" data-rm aria-label="Remove ${esc(a.title)} at ${esc(a.company)}">Remove</button></td></tr>`).join('')}</tbody></table></div>`
+    : err ? '' : '<p>Nothing here yet. Open a posting and click <b>Applied</b> to add it.</p>');
+}
+const rowOf = e => (APPS || []).find(a => a.key === e.target.closest('tr').dataset.key);
+$('apps').addEventListener('change', async e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const row = rowOf(e);
+  try {
+    await callApps({action:'update', key:row.key, [f]:e.target.value});
+    if (f === 'status') { renderApps(); [...$('apps').querySelectorAll('tr')].find(t => t.dataset.key === row.key)?.querySelector('select').focus(); }
+    else $('appmsg').textContent = '';
+  } catch (x) { e.target.value = row[f]; $('appmsg').textContent = 'Not saved. ' + x.message; }
+});
+$('apps').addEventListener('click', e => { if ('rm' in e.target.dataset) removeApp(rowOf(e)); });
+
+// ---------- resume tailor
 let tailorState = null;
 function closeTailor() { $('tailor').classList.remove('on'); }
 $('tclose').onclick = closeTailor;
@@ -335,11 +433,28 @@ $('filters').addEventListener('input', e => {
 $('zall').onclick = () => { F.zones = ZONES.slice(); apply(); };
 $('znone').onclick = () => { F.zones = []; apply(); };
 $('reset').onclick = () => { F = Object.assign({}, defaults, {zones:ZONES.slice(), myskills:F.myskills}); apply(); };
-$('v3d').onclick = () => { $('list').classList.remove('on'); $('v3d').setAttribute('aria-pressed', 'true'); $('vlist').setAttribute('aria-pressed', 'false'); $('hint').style.display = ''; };
-$('vlist').onclick = () => { $('list').classList.add('on'); $('vlist').setAttribute('aria-pressed', 'true'); $('v3d').setAttribute('aria-pressed', 'false'); $('hint').style.display = 'none'; };
+function setView(v) {  // v3d, vlist or vapps
+  for (const id of ['v3d','vlist','vapps']) $(id).setAttribute('aria-pressed', id === v);
+  $('list').classList.toggle('on', v === 'vlist');
+  $('apps').classList.toggle('on', v === 'vapps');
+  document.querySelector('main').classList.toggle('wide', v === 'vapps');   // filters don't apply to the table
+  document.body.classList.toggle('appsview', v === 'vapps');
+  $('hint').style.display = v === 'v3d' ? '' : 'none';
+  if (v === 'vapps') { closeJob(); syncApps(); }
+}
+for (const id of ['v3d','vlist','vapps']) $(id).onclick = () => setView(id);
 $('ftoggle').onclick = () => { const on = $('filters').classList.toggle('on'); $('ftoggle').setAttribute('aria-pressed', on); };
 
 paint();
 try { initGraph(); } catch (e) { $('loading').textContent = '3D view unavailable in this browser; showing the list.'; $('vlist').click(); }
 apply();
+renderApps();
+if (LOCAL && location.hash.startsWith('#applied=')) {  // applied marks handed over from a page opened without the server
+  try {
+    for (const {key, ...app} of JSON.parse(decodeURIComponent(location.hash.slice(9)))) { const m = mark(key); if (!m.applied) { m.applied = true; m.app = app; } }
+    save();
+  } catch (e) {}
+  history.replaceState(null, '', location.pathname);
+  setView('vapps');
+} else syncApps();
 }

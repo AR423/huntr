@@ -62,6 +62,26 @@ input[type=range]{width:100%;accent-color:var(--cobalt)}
 .acts .btn{background:#0a0f20;border-color:var(--line);font-size:14px}
 .acts .btn[aria-pressed=true]{background:var(--cobalt);color:#fff}
 #hint{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--mute);background:#0a0d18cc;padding:6px 10px;border-radius:8px}
+#apps{position:absolute;inset:0;overflow:auto;padding:20px max(16px,2vw);display:none;background:var(--bg)}
+#apps.on{display:block}
+#apps h2{font-size:24px;margin:0 0 4px}
+#apps .wrap{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#apps table{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
+#apps th,#apps td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+#apps th{color:var(--mute);font-weight:600;white-space:nowrap}
+#apps tr:last-child td{border-bottom:0}
+#apps td a{color:#9db1ff}
+#apps .num{color:var(--mute);font-variant-numeric:tabular-nums}
+#apps .sw{display:inline-block;margin-right:8px}
+#apps select,#apps input{width:auto;font-size:14px;padding:7px 9px;background:#0a0f20;border:1px solid var(--line);border-radius:8px}
+#apps select{font-weight:600}
+#apps select[data-v="in process"]{color:#ffcf8a;border-color:#ffb04a88}
+#apps select[data-v=accepted]{color:#8ff0bf;border-color:#5fe3a188}
+#apps select[data-v=rejected]{color:#ffb0b0;border-color:#ff6b6b88}
+.err,#detail p.err{color:#ffb0b0;font-size:14px;margin:8px 0 0}
+.err:empty{display:none}
+main.wide{grid-template-columns:minmax(0,1fr)}
+main.wide aside#filters,body.appsview #ftoggle{display:none}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 #ftoggle{display:none}
 @media(max-width:820px){
@@ -94,6 +114,7 @@ input[type=range]{width:100%;accent-color:var(--cobalt)}
     <button class="btn" id="ftoggle" aria-pressed="false">Filters</button>
     <button class="btn" id="v3d" aria-pressed="true">3D map</button>
     <button class="btn" id="vlist" aria-pressed="false">List</button>
+    <button class="btn" id="vapps" aria-pressed="false">Applications</button>
   </div>
 </header>
 <main>
@@ -141,6 +162,7 @@ input[type=range]{width:100%;accent-color:var(--cobalt)}
     <div id="graph"></div>
     <div id="labels"></div>
     <div id="list"></div>
+    <div id="apps"></div>
     <div id="hint">Drag to rotate, scroll to zoom, click a dot to open the posting.</div>
     <div id="detail" role="dialog" aria-label="Job details"></div>
     <div id="tailor" role="dialog" aria-modal="true" aria-labelledby="ttitle"><div class="box">

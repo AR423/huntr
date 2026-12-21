@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Local huntr server: serves the portal at http://127.0.0.1:8765 and makes tailored resumes.
+"""Local huntr server: serves the portal at http://127.0.0.1:8765 and makes tailored resumes,
+and keeps the application tracker (applications.py).
 
 Only listens on this computer (127.0.0.1) and only accepts requests from its own pages.
 Started by run.bat; stop it by closing its window.
@@ -14,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+import applications
 import tailor
 
 ROOT = Path(__file__).resolve().parent
@@ -42,7 +44,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def same_origin(self):
         o = self.headers.get("Origin")
-        return o in ORIGINS and self.headers.get("Host", "") in {x.split("//")[1] for x in ORIGINS}
+        return o in ORIGINS and self.local_host()
+
+    def local_host(self):
+        return self.headers.get("Host", "") in {x.split("//")[1] for x in ORIGINS}
 
     def do_GET(self):
         u = urlparse(self.path)
@@ -51,6 +56,13 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/status":
             return self.send(200, {"ok": True, "ai": tailor.ai_available(),
                                    "master": tailor.MASTER.exists() and tailor.TEMPLATE.exists()})
+        if u.path == "/api/applications":
+            if not self.local_host():
+                return self.send(403, {"error": "Open the portal from http://127.0.0.1:%d." % PORT})
+            try:
+                return self.send(200, {"applications": applications.load()})
+            except (OSError, ValueError) as e:
+                return self.send(500, {"error": str(e)})
         if u.path == "/api/zone":
             zone = (parse_qs(u.query).get("zone") or [""])[0]
             zones = tailor.load_zones()
@@ -78,12 +90,15 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, p.read_bytes(), ctype, extra)
 
     def do_POST(self):
-        if urlparse(self.path).path != "/api/tailor":
+        path = urlparse(self.path).path
+        if path not in ("/api/tailor", "/api/applications"):
             return self.send(404, {"error": "not found"})
         if not self.same_origin() or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self.send(403, {"error": "Open the portal from http://127.0.0.1:%d (run.bat does this)." % PORT})
         try:
             req = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 400_000)) or b"{}")
+            if path == "/api/applications":
+                return self.change_applications(req)
             key = req.get("key")
             job = tailor.load_job(key) if key else {"title": req.get("title") or "Security Analyst", "company": req.get("company") or "Company"}
             desc = (req.get("description") or "").strip()
@@ -104,6 +119,22 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             traceback.print_exc()
             return self.send(500, {"error": f"{e.__class__.__name__}: {e}"})
+
+    def change_applications(self, req):
+        """{"action": "add", "jobs": [...]} | {"action": "update", "key", "status"?, "date_applied"?} | {"action": "remove", "key"}"""
+        try:
+            action = req.get("action")
+            if action == "add":
+                rows = applications.add(req.get("jobs") or [])
+            elif action == "update":
+                rows = applications.update(req.get("key"), req.get("status"), req.get("date_applied"))
+            elif action == "remove":
+                rows = applications.remove(req.get("key"))
+            else:
+                return self.send(400, {"error": "unknown action"})
+            return self.send(200, {"applications": rows})
+        except ValueError as e:
+            return self.send(400, {"error": str(e)})
 
 
 def main():

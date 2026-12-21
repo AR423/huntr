@@ -5,6 +5,7 @@ cd /d "%~dp0"
 set PY=python
 where py >nul 2>nul && set PY=py -3
 where git >nul 2>nul && (
+  %PY% scheduled_scan.py --catch-up
   git checkout -- data/jobs.json portal/data.js >nul 2>nul
   git pull --rebase --autostash --quiet || echo Could not update from GitHub, scanning with the local copy.
 )
